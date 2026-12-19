@@ -4,11 +4,12 @@ The Flutter app sends the AI-generated image as multipart/form-data,
 in a field called "image".
 """
 
+import io
 import logging
 from pathlib import Path
 
 from django.conf import settings
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 from PIL import Image, UnidentifiedImageError
@@ -66,3 +67,16 @@ def get_resolution(request):
     }
     log.info("Resolution -> %s", data["resolution"])
     return JsonResponse(data)
+
+
+@csrf_exempt
+@require_POST
+def convert_grayscale(request):
+    img, error = open_uploaded_image(request)
+    if error:
+        return error
+    gray = img.convert("L")
+    buf = io.BytesIO()
+    gray.save(buf, format="PNG")
+    log.info("Grayscale -> %dx%d PNG, %d bytes", gray.width, gray.height, buf.tell())
+    return HttpResponse(buf.getvalue(), content_type="image/png")
