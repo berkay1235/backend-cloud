@@ -20,3 +20,13 @@ class ResolutionTests(SimpleTestCase):
     def test_missing_image(self):
         res = self.client.post("/get/resolution", {})
         self.assertEqual(res.status_code, 400)
+
+
+class GrayscaleTests(SimpleTestCase):
+    def test_returns_grayscale_png(self):
+        res = self.client.post("/convert/grayscale", {"image": make_png(40, 20)})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res["Content-Type"], "image/png")
+        img = Image.open(io.BytesIO(res.content))
+        self.assertEqual(img.mode, "L")
+        self.assertEqual(img.size, (40, 20))
