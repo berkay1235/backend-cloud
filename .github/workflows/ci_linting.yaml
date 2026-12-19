@@ -1,0 +1,33 @@
+name: CI Linting
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ruff and pre-commit
+        run: pip install ruff==0.14.0 pre-commit
+
+      - name: Ruff lint check
+        run: ruff check .
+
+      - name: Ruff format check
+        run: ruff format --check .
+
+      - name: Run pre-commit on all files
+        run: pre-commit run --all-files
+
+      - name: Django tests
+        run: |
+          pip install -r requirements.txt
+          python manage.py test
