@@ -1,0 +1,46 @@
+name: CD Azure VM
+
+on:
+  workflow_run:
+    workflows: ["CI Semantic Versioning"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build and run the container on the VM over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          script: |
+            set -e
+            REPO_DIR="$HOME/backend-cloud"
+
+            # 1) Get the latest code (main already contains the new VERSION commit)
+            if [ ! -d "$REPO_DIR/.git" ]; then
+              git clone https://github.com/${{ github.repository }}.git "$REPO_DIR"
+            fi
+            cd "$REPO_DIR"
+            git fetch --tags origin main
+            git reset --hard origin/main
+            VERSION=$(cat VERSION)
+            echo "Deploying backend-cloud v$VERSION"
+
+            # 2) Build the image, tagged with the semantic version
+            docker build -t backend-cloud:$VERSION -t backend-cloud:latest .
+
+            # 3) Replace the running container
+            docker rm -f backend-cloud 2>/dev/null || true
+            docker run -d --name backend-cloud --restart unless-stopped \
+              -p 8000:8000 backend-cloud:$VERSION
+
+            # 4) Smoke test and clean up old images
+            sleep 5
+            curl -sf http://localhost:8000/ && echo
+            docker image prune -f
